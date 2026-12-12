@@ -1,37 +1,39 @@
-from dotenv import load_dotenv
 import os
+from functools import lru_cache
 
+from django.conf import settings
 from openai import OpenAI
 from pydantic import BaseModel
 
-# Set your OpenAI API key
-load_dotenv()
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+SYSTEM_PROMPT = """
+Summarize the caregiver's note into a short, clear summary for the patient's family.
+Be empathetic and concise.
+Provide the summary in both English (en) and Japanese (jp).
+"""
 
-class summary(BaseModel):
+
+class Summary(BaseModel):
     en: str
     jp: str
 
-def summarize_text(text, model="gpt-4o-mini"):
-    response = client.responses.parse(
-        model=model,
+
+@lru_cache(maxsize=1)
+def get_client():
+    return OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+
+
+def summarize_text(text, model=None):
+    """Return a Summary with English and Japanese text for a caregiver note."""
+    response = get_client().responses.parse(
+        model=model or settings.OPENAI_MODEL,
         input=[
-            {"role": "system", "content": """
-                Summarize the caregiver’s note into a short, clear summary for the patient’s family.
-                Note: Be empathetic and concise.
-                Provide output in both Japanese and English
-                """
-            },
-            {"role": "user", "content": text}
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": text},
         ],
-        text_format=summary,
+        text_format=Summary,
         max_output_tokens=500,
     )
-    # print(response)
-    return response.output_text
-
-# Example usage:
-if __name__ == "__main__":
-    sample_note = "Tanaka-san ate only half lunch, seemed tired, forgot medication."
-    summary = summarize_text(sample_note)
-    print("Summary:", summary)
+    parsed = response.output_parsed
+    if parsed is None:
+        raise ValueError("Model returned no parsable summary.")
+    return Summary(en=parsed.en.strip(), jp=parsed.jp.strip())

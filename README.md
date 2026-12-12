@@ -21,12 +21,42 @@ A SaaS web application for caregivers and families. Caregivers log daily notes a
 (diagram.png)
 
 ## Getting Started
-1. Clone repo
-2. `cd backend && pip install -r requirements.txt`
-3. `cd frontend && npm install`
-4. Set environment variables (`OPENAI_API_KEY`, `DB_URL`)
-5. Run backend: `python manage.py runserver`
-6. Run frontend: `npm run dev`
+
+### Backend
+```bash
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env          # then set OPENAI_API_KEY (and DATABASE_URL for Postgres)
+python manage.py migrate
+python manage.py createsuperuser   # create a Tenant in /admin, then sign up users via /auth/users/
+python manage.py runserver
+```
+
+Without `DATABASE_URL` the backend uses SQLite, and without `CELERY_BROKER_URL` summaries are generated inline. To run summaries in the background, start Redis, set `CELERY_BROKER_URL=redis://localhost:6379/0`, and run a worker:
+```bash
+celery -A project worker -l info
+```
+
+Run the tests with `python manage.py test core` (needs `DJANGO_DEBUG=True` or a `DJANGO_SECRET_KEY`).
+
+### Frontend
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+## API
+| Endpoint | Who | Purpose |
+|---|---|---|
+| `POST /auth/users/` | anyone | Sign up as `caregiver` or `family` in a tenant |
+| `POST /auth/jwt/create/` | anyone | Log in, returns access + refresh tokens |
+| `GET /auth/users/me/` | logged in | Current user, including `role` and `tenant` |
+| `/api/carenotes/` | caregiver, admin | CRUD notes in your tenant; summaries are generated automatically (`summary_status`: pending, done, failed) |
+| `POST /api/carenotes/{id}/regenerate_summary/` | note author, admin | Re-run the AI summary |
+| `GET /api/family-members/` | caregiver, admin | Family accounts in your tenant |
+| `GET /api/family/carenotes/` | family | Finished summaries of notes addressed to you |
 
 ## Demo
 (link to deployed app)

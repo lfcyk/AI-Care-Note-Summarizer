@@ -1,68 +1,73 @@
-from rest_framework import viewsets, permissions
-from .models import CareNote
-from .serializers import CareNoteSerializer, CareNoteSummarySerializer
-from rest_framework.response import Response
-from rest_framework import status
-from .summarize import summarize_text
-import json
+from django.contrib.auth.models import User
+from django.db import transaction
+from rest_framework import generics, status, viewsets
 from rest_framework.decorators import action
-from rest_framework import generics, permissions
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.response import Response
+
+from .models import CareNote
+from .permissions import IsCaregiver, IsFamily, get_profile
+from .serializers import CareNoteSerializer, CareNoteSummarySerializer, FamilyMemberSerializer
+from .tasks import generate_summary
+
+
+def queue_summary(note):
+    note.summary_status = CareNote.SummaryStatus.PENDING
+    note.save(update_fields=["summary_status"])
+    transaction.on_commit(lambda: generate_summary.delay(note.pk))
+
 
 class CareNoteViewSet(viewsets.ModelViewSet):
-    queryset = CareNote.objects.all()
+    """Caregivers and admins manage the notes of their own facility (tenant)."""
+
     serializer_class = CareNoteSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsCaregiver]
 
     def get_queryset(self):
-        
-        if(self.request.user.userprofile.role == 'caregiver' or self.request.user.userprofile.role == 'admin'):
-            # family can only see notes from caregivers
-            return CareNote.objects.filter(tenant=self.request.user.userprofile.tenant)
-        raise PermissionError("Unauthorized access.")
+        tenant = get_profile(self.request.user).tenant
+        return CareNote.objects.filter(tenant=tenant).select_related("author", "family")
 
     def perform_create(self, serializer):
-        if(self.request.user.userprofile.role != 'caregiver' and self.request.user.userprofile.role != 'admin'):
-            raise PermissionError("Only caregivers can create care notes.")
-        note = serializer.save(author=self.request.user, tenant=self.request.user.userprofile.tenant)
-        
-        try:
-            summary = summarize_text(note.text)
-            # Assuming the summary returns both English and Japanese separated by a delimiter
-            data = json.loads(summary)
-            note.summary_en = data.get("en", "").strip()
-            note.summary_jp = data.get("jp", "").strip()
-            note.save()
-        except Exception as e:
-            # Log the error but do not block note creation
-            print(f"Error generating summary: {e}")
+        note = serializer.save(author=self.request.user, tenant=get_profile(self.request.user).tenant)
+        queue_summary(note)
 
-    # 🆕 Regenerate endpoint
+    def perform_update(self, serializer):
+        text_changed = "text" in serializer.validated_data and serializer.validated_data["text"] != serializer.instance.text
+        note = serializer.save()
+        if text_changed:
+            queue_summary(note)
+
     @action(detail=True, methods=["post"])
     def regenerate_summary(self, request, pk=None):
         note = self.get_object()
-        if note.author != request.user:
-            return Response({"error": "Unauthorized"}, status=status.HTTP_403_FORBIDDEN)
+        if note.author != request.user and get_profile(request.user).role != "admin":
+            raise PermissionDenied("Only the note's author or an admin can regenerate its summary.")
+        queue_summary(note)
+        return Response(CareNoteSerializer(note).data, status=status.HTTP_202_ACCEPTED)
 
-        summary = summarize_text(note.text)
-        data = json.loads(summary)
-        note.summary_en = data.get("en", "").strip()
-        note.summary_jp = data.get("jp", "").strip()
-        note.save()
-        return Response(
-            {"message": "Summary regenerated successfully"},
-            status=status.HTTP_200_OK,
-        )
-            
+
 class FamilyCareNotesView(generics.ListAPIView):
+    """Family members see finished summaries of notes addressed to them."""
+
     serializer_class = CareNoteSummarySerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsFamily]
 
     def get_queryset(self):
-        if self.request.user.userprofile.role != 'family':
-            raise PermissionError("Only family members can access this view.")
         return CareNote.objects.filter(
-            tenant=self.request.user.userprofile.tenant,
+            tenant=get_profile(self.request.user).tenant,
             family=self.request.user,
-            summary_en__isnull=False,
-            summary_jp__isnull=False,
-        ).order_by('-created_at')
+            summary_status=CareNote.SummaryStatus.DONE,
+        ).select_related("author")
+
+
+class FamilyMemberListView(generics.ListAPIView):
+    """Lets caregivers pick which family member a note is for."""
+
+    serializer_class = FamilyMemberSerializer
+    permission_classes = [IsCaregiver]
+
+    def get_queryset(self):
+        return User.objects.filter(
+            userprofile__tenant=get_profile(self.request.user).tenant,
+            userprofile__role="family",
+        ).order_by("username")
