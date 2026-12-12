@@ -44,8 +44,11 @@ Run the tests with `python manage.py test core` (needs `DJANGO_DEBUG=True` or a 
 ```bash
 cd frontend
 npm install
+cp .env.example .env.local    # DJANGO_API_URL, default http://127.0.0.1:8000
 npm run dev
 ```
+
+The browser never talks to Django directly. Next.js route handlers log in (`/api/auth/login`), keep the JWTs in httpOnly cookies, refresh them automatically, and forward API calls through `/api/proxy/...`, so no CORS setup is needed for the frontend. Middleware sends caregivers to `/caregiver` and family members to `/family`.
 
 ## API
 | Endpoint | Who | Purpose |
@@ -56,7 +59,7 @@ npm run dev
 | `/api/carenotes/` | caregiver, admin | CRUD notes in your tenant; summaries are generated automatically (`summary_status`: pending, done, failed) |
 | `POST /api/carenotes/{id}/regenerate_summary/` | note author, admin | Re-run the AI summary |
 | `GET /api/family-members/` | caregiver, admin | Family accounts in your tenant |
-| `GET /api/family/carenotes/` | family | Finished summaries of notes addressed to you |
+| `GET /api/family/carenotes/` | family | Summaries of notes addressed to you |
 
 ## Demo
 (link to deployed app)

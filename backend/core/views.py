@@ -11,9 +11,14 @@ from .serializers import CareNoteSerializer, CareNoteSummarySerializer, FamilyMe
 from .tasks import generate_summary
 
 
-def queue_summary(note):
+def queue_summary(note, clear_existing=False):
     note.summary_status = CareNote.SummaryStatus.PENDING
-    note.save(update_fields=["summary_status"])
+    fields = ["summary_status"]
+    if clear_existing:
+        # The old summary no longer matches the note text, so don't show it to families.
+        note.summary_en = note.summary_jp = None
+        fields += ["summary_en", "summary_jp"]
+    note.save(update_fields=fields)
     transaction.on_commit(lambda: generate_summary.delay(note.pk))
 
 
@@ -35,7 +40,7 @@ class CareNoteViewSet(viewsets.ModelViewSet):
         text_changed = "text" in serializer.validated_data and serializer.validated_data["text"] != serializer.instance.text
         note = serializer.save()
         if text_changed:
-            queue_summary(note)
+            queue_summary(note, clear_existing=True)
 
     @action(detail=True, methods=["post"])
     def regenerate_summary(self, request, pk=None):
@@ -47,7 +52,10 @@ class CareNoteViewSet(viewsets.ModelViewSet):
 
 
 class FamilyCareNotesView(generics.ListAPIView):
-    """Family members see finished summaries of notes addressed to them."""
+    """Family members see summarized notes addressed to them.
+
+    A note being regenerated keeps showing its previous summary until the new one is ready.
+    """
 
     serializer_class = CareNoteSummarySerializer
     permission_classes = [IsFamily]
@@ -56,8 +64,8 @@ class FamilyCareNotesView(generics.ListAPIView):
         return CareNote.objects.filter(
             tenant=get_profile(self.request.user).tenant,
             family=self.request.user,
-            summary_status=CareNote.SummaryStatus.DONE,
-        ).select_related("author")
+            summary_en__isnull=False,
+        ).exclude(summary_en="").select_related("author")
 
 
 class FamilyMemberListView(generics.ListAPIView):

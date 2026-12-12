@@ -1,191 +1,169 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import api from "@/utils/api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import React, { useState } from "react";
+import LanguageToggle from "@/components/languageToggle";
 import NoteCard from "@/components/noteCard";
-import Footer from "@/components/footer";
-import Navbar from "@/components/navbar";
+import PageShell from "@/components/pageShell";
+import { EmptyState, ErrorBox, Spinner } from "@/components/states";
+import api, { errorMessage } from "@/utils/api";
 import { useTheme } from "@/utils/ThemeProvider";
+import type { CareNote, FamilyMember } from "@/utils/types";
+import { useLanguage } from "@/utils/useLanguage";
 
-type Note = {
-  id: number;
-  text: string;
-  created_at: string;
-  author?: string;
-  summary_en?: string;
-  summary_jp?: string;
-  family: string;
-  tenant?: string;
-};
+const EMPTY_FORM = { patient_name: "", family: "", text: "" };
 
 export default function CaregiverPage() {
+  const { dark } = useTheme()!;
+  const [language, setLanguage] = useLanguage();
   const [showModal, setShowModal] = useState(false);
-  const [noteForm, setNoteForm] = useState({
-    title: "",
-    content: "",
-    author: "",
-    date: ""
-  });
-  const { dark, toggleTheme } = useTheme()!;
-
-  const handleFormChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setNoteForm({ ...noteForm, [e.target.name]: e.target.value });
-  };
-  
-  const handleCreateNote = (e: React.FormEvent) => {
-    e.preventDefault();
-    // TODO: Add logic to save note
-    setShowModal(false);
-    setNoteForm({ title: "", content: "", author: "", date: "" });
-    alert("Note created!");
-  };
-  const [text, setText] = useState("");
+  const [form, setForm] = useState(EMPTY_FORM);
   const queryClient = useQueryClient();
-  const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzYyOTI2ODU3LCJpYXQiOjE3NjI5MjUwNTcsImp0aSI6ImRkYTQ0NzI5NWY4MjQ5MzY5MzIyYzUwOGU0NzI4MDExIiwidXNlcl9pZCI6IjExIn0.eu-lUxQc9dknTIK9pL3s83Peb9PSNa8VFFt2SPrPYYs";
-  
-  // const { data: notes } = useQuery<Note[]>({
-  //   queryKey: ["notes"],
-  //   queryFn: async () => (await api.get("/carenotes/", {
-  //       headers: {
-  //           Authorization: `Bearer ${token}`,
-  //       },
-  //   })).data,
-  // });
-  
-  // const createNote = useMutation({
-  //   mutationFn: async () => await api.post("/carenotes/", { text }),
-  //   onSuccess: () => {
-  //     setText("");
-  //     queryClient.invalidateQueries({ queryKey: ["notes"] });
-  //   },
-  // });
-  
-  const mockNotes: Note[] = [
-    {
-      id: 1,
-      text: "Patient had good appetite today. Took morning medications without issues.",
-      created_at: "2024-01-15T09:30:00Z",
-      author: "John Nurse",
-      summary_en: "Good appetite, medications taken",
-      summary_jp: "食欲が良好、服薬完了",
-      family: "Smith Family",
-      tenant: "Care Home A",
+
+  const notes = useQuery<CareNote[]>({
+    queryKey: ["notes"],
+    queryFn: async () => (await api.get("/api/carenotes/")).data,
+    // Poll while any summary is still being generated.
+    refetchInterval: (query) => (query.state.data?.some((n) => n.summary_status === "pending") ? 3000 : false),
+  });
+
+  const familyMembers = useQuery<FamilyMember[]>({
+    queryKey: ["family-members"],
+    queryFn: async () => (await api.get("/api/family-members/")).data,
+    enabled: showModal,
+  });
+
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["notes"] });
+
+  const createNote = useMutation({
+    mutationFn: async () =>
+      api.post("/api/carenotes/", {
+        text: form.text,
+        patient_name: form.patient_name || null,
+        family: form.family ? Number(form.family) : null,
+      }),
+    onSuccess: () => {
+      setForm(EMPTY_FORM);
+      setShowModal(false);
+      invalidate();
     },
-    {
-      id: 2,
-      text: "Slight fever observed in the evening. Monitoring vitals closely.",
-      created_at: "2024-01-14T18:45:00Z",
-      author: "Jane Caregiver",
-      summary_en: "Slight fever, vitals monitored",
-      summary_jp: "軽い発熱、バイタル監視中",
-      family: "Johnson Family",
-      tenant: "Care Home A",
-    },
-  ];
+  });
+
+  const regenerate = useMutation({
+    mutationFn: async (id: number) => api.post(`/api/carenotes/${id}/regenerate_summary/`),
+    onSuccess: invalidate,
+  });
+
+  const deleteNote = useMutation({
+    mutationFn: async (id: number) => api.delete(`/api/carenotes/${id}/`),
+    onSuccess: invalidate,
+  });
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+    setForm({ ...form, [e.target.name]: e.target.value });
+
+  const closeModal = () => {
+    setShowModal(false);
+    createNote.reset();
+  };
+
+  const actionError = regenerate.error || deleteNote.error;
+  const inputClass = `border rounded px-3 py-2 focus:outline-none focus:ring focus:border-blue-300 ${dark ? "bg-gray-700 border-gray-600" : "bg-white"}`;
 
   return (
-    <div className={`font-sans grid grid-rows-[60px_1fr_20px] items-start justify-items-center min-h-screen pt-20 pb-20 sm:p-20 ${dark ? "bg-gray-900 text-white" : "bg-gray-50 text-black"}`}>
-      {/* Navigation Bar */}
-      <Navbar/>
-      <main className="flex flex-col gap-[32px] row-start-2 items-start sm:items-start w-full">
-        {/* Create Note Button */}
-        <div className="w-full flex justify-end mt-6">
-          <button
-            className="bg-blue-600 text-white px-4 py-2 rounded shadow hover:bg-blue-700 transition"
-            onClick={() => setShowModal(true)}
-          >
-            Create Note
+    <PageShell>
+      <div className="flex flex-wrap items-center justify-between gap-4 mt-4">
+        <h1 className="text-2xl font-semibold">Care notes</h1>
+        <div className="flex items-center gap-3">
+          <LanguageToggle value={language} onChange={setLanguage} />
+          <button className="bg-blue-600 text-white px-4 py-2 rounded shadow hover:bg-blue-700 transition" onClick={() => setShowModal(true)}>
+            New note
           </button>
         </div>
+      </div>
 
-        {/* Modal for creating notes */}
-        {showModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-            <div className={`${dark ? "bg-gray-800 text-white" : "bg-white text-black"} rounded-lg shadow-lg p-8 w-full max-w-md relative`}>
-              <button
-                className="absolute top-2 right-2 text-gray-400 hover:text-gray-600 text-xl"
-                onClick={() => setShowModal(false)}
-                aria-label="Close"
-              >
-                &times;
-              </button>
-              <h3 className="text-xl font-bold mb-4 text-center">Create Note</h3>
-              <form onSubmit={handleCreateNote} className="flex flex-col gap-4">
-                <input
-                  type="text"
-                  name="title"
-                  placeholder="Title"
-                  value={noteForm.title}
-                  onChange={handleFormChange}
-                  className="border rounded px-3 py-2 focus:outline-none focus:ring focus:border-blue-300"
-                  required
-                />
-                <textarea
-                  name="content"
-                  placeholder="Content"
-                  value={noteForm.content}
-                  onChange={handleFormChange}
-                  className="border rounded px-3 py-2 focus:outline-none focus:ring focus:border-blue-300"
-                  rows={4}
-                  required
-                />
-                <input
-                  type="text"
-                  name="author"
-                  placeholder="Author"
-                  value={noteForm.author}
-                  onChange={handleFormChange}
-                  className="border rounded px-3 py-2 focus:outline-none focus:ring focus:border-blue-300"
-                />
-                <input
-                  type="date"
-                  name="date"
-                  value={noteForm.date}
-                  onChange={handleFormChange}
-                  className="border rounded px-3 py-2 focus:outline-none focus:ring focus:border-blue-300"
-                />
-                <button
-                  type="submit"
-                  className="bg-blue-600 text-white py-2 rounded hover:bg-blue-700 transition"
-                >
-                  Save Note
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-        {/* NoteCard grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 w-full mt-10">
-          {mockNotes.map((note) => (
+      {actionError && <ErrorBox message={errorMessage(actionError)} />}
+
+      {notes.isPending ? (
+        <Spinner label="Loading notes…" />
+      ) : notes.isError ? (
+        <ErrorBox message={errorMessage(notes.error, "Could not load notes.")} onRetry={() => notes.refetch()} />
+      ) : notes.data.length === 0 ? (
+        <EmptyState message="No notes yet. Create your first note to generate a summary for the family." />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
+          {notes.data.map((note) => (
             <NoteCard
               key={note.id}
-              text={note.text}
-              author={note.author}
-              created_at={new Date(note.created_at).toLocaleString('en-US', {
-                timeZone: 'Asia/Tokyo',
-              })}
-              summary_en={note.summary_en}
-              summary_jp={note.summary_jp}
-              family={note.family}
-            />
-          ))}
-          {mockNotes.map((note) => (
-            <NoteCard
-              key={note.id}
-              text={note.text}
-              author={note.author}
-              created_at={new Date(note.created_at).toLocaleString('en-US', {
-                timeZone: 'Asia/Tokyo',
-              })}
-              summary_en={note.summary_en}
-              summary_jp={note.summary_jp}
-              family={note.family}
+              note={note}
+              language={language}
+              busy={(regenerate.isPending && regenerate.variables === note.id) || (deleteNote.isPending && deleteNote.variables === note.id)}
+              onRegenerate={() => regenerate.mutate(note.id)}
+              onDelete={() => {
+                if (window.confirm("Delete this note?")) deleteNote.mutate(note.id);
+              }}
             />
           ))}
         </div>
-      </main>
-      <Footer/>
-    </div>
+      )}
+
+      {showModal && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={closeModal}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="new-note-title"
+            className={`${dark ? "bg-gray-800 text-white" : "bg-white text-black"} rounded-lg shadow-lg p-8 w-full max-w-md relative`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button className="absolute top-2 right-3 text-gray-400 hover:text-gray-600 text-2xl" onClick={closeModal} aria-label="Close">
+              &times;
+            </button>
+            <h2 id="new-note-title" className="text-xl font-bold mb-4 text-center">New care note</h2>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                createNote.mutate();
+              }}
+              className="flex flex-col gap-4"
+            >
+              <label className="flex flex-col gap-1 text-sm">
+                Patient name
+                <input name="patient_name" value={form.patient_name} onChange={handleChange} className={inputClass} placeholder="e.g. Tanaka-san" />
+              </label>
+              <label className="flex flex-col gap-1 text-sm">
+                Share with family member
+                <select name="family" value={form.family} onChange={handleChange} className={inputClass}>
+                  <option value="">Don&apos;t share yet</option>
+                  {familyMembers.data?.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {[m.first_name, m.last_name].filter(Boolean).join(" ") || m.username}
+                    </option>
+                  ))}
+                </select>
+                {familyMembers.isError && <span className="text-red-500 text-xs">Could not load family members.</span>}
+              </label>
+              <label className="flex flex-col gap-1 text-sm">
+                Note
+                <textarea
+                  name="text"
+                  value={form.text}
+                  onChange={handleChange}
+                  className={inputClass}
+                  rows={5}
+                  required
+                  placeholder="How was the patient today? Meals, medication, mood, activities…"
+                />
+              </label>
+              {createNote.isError && <p className="text-red-500 text-sm">{errorMessage(createNote.error, "Could not save the note.")}</p>}
+              <button type="submit" disabled={createNote.isPending} className="bg-blue-600 text-white py-2 rounded hover:bg-blue-700 transition disabled:opacity-50">
+                {createNote.isPending ? "Saving…" : "Save note"}
+              </button>
+              <p className="text-xs text-gray-400 text-center">An English and Japanese summary is generated automatically.</p>
+            </form>
+          </div>
+        </div>
+      )}
+    </PageShell>
   );
 }

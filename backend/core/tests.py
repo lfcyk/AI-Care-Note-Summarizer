@@ -124,6 +124,18 @@ class CareNoteTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(CareNote.objects.get(pk=note_id).summary_en, "Edited")
 
+    def test_failed_regeneration_after_edit_hides_stale_summary(self, summarize):
+        note_id = self.create_note().data["id"]
+        summarize.side_effect = RuntimeError("fail")
+        with self.captureOnCommitCallbacks(execute=True):
+            self.as_user(self.caregiver).patch(f"/api/carenotes/{note_id}/", {"text": "Updated."}, format="json")
+        self.assertEqual(self.as_user(self.family).get("/api/family/carenotes/").data, [])
+
+    def test_family_keeps_seeing_summary_while_regenerating(self, summarize):
+        note_id = self.create_note().data["id"]
+        CareNote.objects.filter(pk=note_id).update(summary_status="pending")
+        self.assertEqual(len(self.as_user(self.family).get("/api/family/carenotes/").data), 1)
+
     def test_family_member_list(self, summarize):
         res = self.as_user(self.caregiver).get("/api/family-members/")
         self.assertEqual([u["username"] for u in res.data], ["fam_a"])
