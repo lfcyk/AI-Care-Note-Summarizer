@@ -15,7 +15,10 @@ dj-database-url = "*"
 psycopg = {extras = ["binary"], version = "*"}
 celery = "*"
 redis = "*"
+packaging = "*"
 pydantic = "*"
+whitenoise = "*"
+gunicorn = "*"
 
 [dev-packages]
 

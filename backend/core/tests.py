@@ -170,3 +170,10 @@ class SignupTests(TestCase):
         res = client.get("/auth/users/me/")
         self.assertEqual(res.data["role"], "caregiver")
         self.assertEqual(res.data["tenant"], self.tenant.id)
+
+
+class HealthCheckTests(TestCase):
+    def test_healthz_is_public_and_checks_db(self):
+        res = APIClient().get("/healthz/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json(), {"status": "ok"})
