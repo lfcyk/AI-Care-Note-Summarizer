@@ -75,6 +75,12 @@ Create an admin account and the first facility:
 docker compose exec web python manage.py createsuperuser
 ```
 
+To load the demo facilities, accounts and notes (no OpenAI calls), run:
+
+```bash
+docker compose exec web python manage.py seed_demo --password 'choose-a-demo-password'
+```
+
 Then open `https://api.yourdomain.com/admin/`, add a **Tenant**, and add a **User profile** for your superuser if you also want to use it in the app. Caregiver and family accounts can sign up through `POST /auth/users/` with that tenant's id.
 
 ### Updating

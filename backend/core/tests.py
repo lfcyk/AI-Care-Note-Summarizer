@@ -177,3 +177,30 @@ class HealthCheckTests(TestCase):
         res = APIClient().get("/healthz/")
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json(), {"status": "ok"})
+
+
+class SeedDemoTests(TestCase):
+    def test_seed_is_idempotent_and_isolated(self):
+        from django.core.management import call_command
+        from io import StringIO
+
+        call_command("seed_demo", stdout=StringIO())
+        call_command("seed_demo", stdout=StringIO())
+        self.assertEqual(Tenant.objects.count(), 2)
+        self.assertEqual(CareNote.objects.count(), 8)
+        self.assertTrue(CareNote.objects.filter(summary_status="done").count() == 8)
+
+        family = User.objects.get(username="demo_family")
+        self.assertTrue(family.check_password("carenote-demo"))
+        client = APIClient()
+        client.force_authenticate(family)
+        res = client.get("/api/family/carenotes/")
+        self.assertEqual(len(res.data), 4)
+        self.assertEqual({n["patient_name"] for n in res.data}, {"Tanaka Haruko"})
+
+        caregiver = User.objects.get(username="momiji_caregiver")
+        client.force_authenticate(caregiver)
+        self.assertEqual(len(client.get("/api/carenotes/").data), 1)
+
+        call_command("seed_demo", "--reset", stdout=StringIO())
+        self.assertEqual(CareNote.objects.count(), 8)

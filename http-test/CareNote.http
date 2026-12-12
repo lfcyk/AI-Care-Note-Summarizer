@@ -1,45 +1,48 @@
-### Create CareNote
-POST http://127.0.0.1:8000/api/carenotes/
+# Requires a caregiver token in @token (see auth.http), except the family endpoint.
+@base = http://127.0.0.1:8000
+@token = paste-access-token-here
+@noteId = 1
+
+### List notes in your facility
+GET {{base}}/api/carenotes/
+Authorization: Bearer {{token}}
+
+### Family members you can share a note with
+GET {{base}}/api/family-members/
+Authorization: Bearer {{token}}
+
+### Create a note (summary is generated in the background)
+POST {{base}}/api/carenotes/
+Authorization: Bearer {{token}}
 Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzYxMTE3MTg2LCJpYXQiOjE3NjExMTUzODYsImp0aSI6IjhiMzQxZTY0MGIwMjQzMmM4YWM1N2JmMzdjNDA4MzY0IiwidXNlcl9pZCI6IjMifQ.OAirEmK4fOxZJuRMSbngPxuDC1RV2bOACEh6YF1zrcs
 
 {
-    "text": "Yamada-san bench 305 last night. but felt a bit dizzy in the morning.",
-    "family": 1
+    "patient_name": "Tanaka Haruko",
+    "text": "Ate half of lunch, seemed tired after the walk, took all medication.",
+    "family": 3
 }
-### 
-### Get All CareNotes
-GET http://127.0.0.1:8000/api/carenotes/
+
+### Get one note
+GET {{base}}/api/carenotes/{{noteId}}/
+Authorization: Bearer {{token}}
+
+### Edit a note (changing the text regenerates the summary)
+PATCH {{base}}/api/carenotes/{{noteId}}/
+Authorization: Bearer {{token}}
 Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzYyMDkwMjg2LCJpYXQiOjE3NjIwODg0ODYsImp0aSI6ImFjYjM1MTU3ZjBkYjRhN2Q5NjMyMDY0MGZjZDcxZTRhIiwidXNlcl9pZCI6IjExIn0.LSZcMRgHt4zsLaqdlqoDZpV5sPuaOHcVlyK0VfClcGU
-###
-### Get CareNote by ID
-GET http://127.0.0.1:8000/api/carenotes/1/
-Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzYxMTE3MTg2LCJpYXQiOjE3NjExMTUzODYsImp0aSI6IjhiMzQxZTY0MGIwMjQzMmM4YWM1N2JmMzdjNDA4MzY0IiwidXNlcl9pZCI6IjMifQ.OAirEmK4fOxZJuRMSbngPxuDC1RV2bOACEh6YF1zrcs
-###
-### Regenerate Summary for CareNote by ID
-POST http://127.0.0.1:8000/api/carenotes/1/regenerate_summary/
-Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzYxMTE3MTg2LCJpYXQiOjE3NjExMTUzODYsImp0aSI6IjhiMzQxZTY0MGIwMjQzMmM4YWM1N2JmMzdjNDA4MzY0IiwidXNlcl9pZCI6IjMifQ.OAirEmK4fOxZJuRMSbngPxuDC1RV2bOACEh6YF1zrcs
-### Update CareNote by ID
-PUT http://127.0.0.1:8000/api/carenotes/1/
-Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzYxMTE3MTg2LCJpYXQiOjE3NjExMTUzODYsImp0aSI6IjhiMzQxZTY0MGIwMjQzMmM4YWM1N2JmMzdjNDA4MzY0IiwidXNlcl9pZCI6IjMifQ.OAirEmK4fOxZJuRMSbngPxuDC1RV2bOACEh6YF1zrcs
 
 {
-    "text": "Patient is on track to become olympian lifter.",
-    "family": 3,
-    "tenant": 1
+    "text": "Ate all of lunch and joined the afternoon music session."
 }
-### 
-### Delete CareNote by ID
-DELETE http://127.0.0.1:8000/api/carenotes/1/
-Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzYxMTE3MTg2LCJpYXQiOjE3NjExMTUzODYsImp0aSI6IjhiMzQxZTY0MGIwMjQzMmM4YWM1N2JmMzdjNDA4MzY0IiwidXNlcl9pZCI6IjMifQ.OAirEmK4fOxZJuRMSbngPxuDC1RV2bOACEh6YF1zrcs
-### 
-### GET CareNotes for Family Member (New Endpoint)
-GET http://127.0.0.1:8000/api/family/carenotes/
-Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzYxMTE3MTg2LCJpYXQiOjE3NjExMTUzODYsImp0aSI6IjhiMzQxZTY0MGIwMjQzMmM4YWM1N2JmMzdjNDA4MzY0IiwidXNlcl9pZCI6IjMifQ.OAirEmK4fOxZJuRMSbngPxuDC1RV2bOACEh6YF1zrcs
-###
+
+### Regenerate the summary
+POST {{base}}/api/carenotes/{{noteId}}/regenerate_summary/
+Authorization: Bearer {{token}}
+
+### Delete a note
+DELETE {{base}}/api/carenotes/{{noteId}}/
+Authorization: Bearer {{token}}
+
+### Summaries for the logged-in family member (use a family token)
+GET {{base}}/api/family/carenotes/
+Authorization: Bearer {{token}}
