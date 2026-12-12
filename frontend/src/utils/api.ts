@@ -1,31 +1,29 @@
 import axios from "axios";
 
-const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api",
-  // withCredentials: true,
-});
+// All backend calls go through the Next.js proxy, which attaches the JWT cookie.
+const api = axios.create({ baseURL: "/api/proxy" });
 
-// Add request interceptor
-api.interceptors.request.use((config) => {
-  console.log('Request:', {
-    method: config.method,
-    url: config.url,
-    data: config.data,
-    headers: config.headers
-  });
-  return config;
-});
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401 && typeof window !== "undefined") {
+      window.location.href = "/login";
+    }
+    return Promise.reject(error);
+  },
+);
 
-// Add response interceptor
-api.interceptors.response.use((response) => {
-  console.log('Response:', {
-    status: response.status,
-    data: response.data
-  });
-  return response;
-}, (error) => {
-  console.error('Response Error:', error);
-  return Promise.reject(error);
-});
+export function errorMessage(error: unknown, fallback = "Something went wrong.") {
+  if (axios.isAxiosError(error)) {
+    const data = error.response?.data;
+    if (data && typeof data === "object") {
+      if ("detail" in data) return String(data.detail);
+      const first = Object.values(data)[0];
+      if (Array.isArray(first) && first.length) return String(first[0]);
+    }
+    if (!error.response) return "Could not reach the server.";
+  }
+  return fallback;
+}
 
 export default api;

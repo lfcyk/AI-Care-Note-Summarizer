@@ -1,45 +1,72 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import api from "@/utils/api";
-import Navbar from "@/components/navbar";
-import { useTheme } from "@/utils/ThemeProvider";
+import { CalendarDays } from "lucide-react";
+import { useMemo } from "react";
 import FamilyCard from "@/components/familyCard";
-
-type Summary = {
-  id: number;
-  care_note: number;
-  text_en: string;
-  text_ja: string;
-  created_at: string;
-};
+import LanguageToggle from "@/components/languageToggle";
+import { displayName, useMe } from "@/components/navbar";
+import PageShell, { PageHeader } from "@/components/pageShell";
+import { CardSkeletons, EmptyState, ErrorBox } from "@/components/states";
+import api, { errorMessage } from "@/utils/api";
+import { formatDay } from "@/utils/format";
+import type { FamilySummary } from "@/utils/types";
+import { useLanguage } from "@/utils/useLanguage";
 
 export default function FamilyPage() {
-//   const { data: summaries } = useQuery<Summary[]>({
-//     queryKey: ["summaries"],
-//     queryFn: async () => (await api.get("/summaries/")).data,
-//   });
-  const summaries = [
-    { id: 1, care_note: 1, text_en: "Patient is responding well to treatment.", text_ja: "患者は治療に良く反応しています。", created_at: "2024-06-01T12:00:00Z" },
-    { id: 2, care_note: 2, text_en: "Medication adjusted as per doctor's advice.", text_ja: "医師のアドバイスに従って薬が調整されました。", created_at: "2024-06-02T15:30:00Z" },
-  ]
-  const { dark } = useTheme()!;
+  const [language, setLanguage] = useLanguage();
+  const { data: me } = useMe();
+  const summaries = useQuery<FamilySummary[]>({
+    queryKey: ["family-summaries"],
+    queryFn: async () => (await api.get("/api/family/carenotes/")).data,
+    refetchInterval: 60_000,
+  });
+
+  // Group updates by day for a care-log style timeline.
+  const days = useMemo(() => {
+    const groups: { day: string; items: FamilySummary[] }[] = [];
+    for (const s of summaries.data ?? []) {
+      const day = formatDay(s.created_at);
+      const last = groups[groups.length - 1];
+      if (last?.day === day) last.items.push(s);
+      else groups.push({ day, items: [s] });
+    }
+    return groups;
+  }, [summaries.data]);
+
   return (
-    <div className={`font-sans grid grid-rows-[60px_1fr_20px] items-start justify-items-center min-h-screen pt-20 pb-20 sm:p-20 ${dark ? "bg-gray-900 text-white" : "bg-gray-50 text-black"}`}>
-      <Navbar />
-      <h1 className="text-xl font-semibold mb-4">Family Dashboard</h1>
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 w-full mt-10">
-        {summaries.map((summary) => (
-          <FamilyCard
-            key={summary.id}
-            family={`Family for Care Note ${summary.care_note}`}
-            summary_en={summary.text_en}
-            summary_jp={summary.text_ja}
-            created_at={new Date(summary.created_at).toLocaleString('en-US', {
-                timeZone: 'Asia/Tokyo',
-              })}
-          />
-        ))}
-      </div>
-    </div>
+    <PageShell>
+      <PageHeader
+        eyebrow="Family portal"
+        title={me ? `Hello, ${displayName(me).split(" ")[0]}` : "Care updates"}
+        subtitle="Daily updates from the care team, summarized for you."
+        actions={<LanguageToggle value={language} onChange={setLanguage} />}
+      />
+
+      {summaries.isPending ? (
+        <CardSkeletons count={2} />
+      ) : summaries.isError ? (
+        <ErrorBox message={errorMessage(summaries.error, "Could not load updates.")} onRetry={() => summaries.refetch()} />
+      ) : days.length === 0 ? (
+        <EmptyState title="No updates yet" message="When the care team writes a note for you, its summary will appear here." />
+      ) : (
+        <div className="mx-auto w-full max-w-3xl space-y-10">
+          {days.map(({ day, items }) => (
+            <section key={day}>
+              <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
+                <CalendarDays size={16} className="text-brand-600 dark:text-brand-400" /> {day}
+              </h2>
+              <ol className="relative space-y-4 border-l-2 border-brand-100 pl-6 dark:border-brand-900/60">
+                {items.map((s) => (
+                  <li key={s.id} className="relative">
+                    <span className="absolute -left-[31px] top-6 h-3 w-3 rounded-full border-2 border-white bg-brand-500 ring-4 ring-brand-100 dark:border-slate-950 dark:ring-brand-900/60" aria-hidden />
+                    <FamilyCard summary={s} language={language} />
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))}
+        </div>
+      )}
+    </PageShell>
   );
 }

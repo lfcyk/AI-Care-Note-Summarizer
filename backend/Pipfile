@@ -10,6 +10,12 @@ djoser = "*"
 python-dotenv = "*"
 openai = "*"
 django-cors-headers = "*"
+djangorestframework-simplejwt = "*"
+dj-database-url = "*"
+psycopg = {extras = ["binary"], version = "*"}
+celery = "*"
+redis = "*"
+pydantic = "*"
 
 [dev-packages]
 

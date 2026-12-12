@@ -1,28 +1,18 @@
-import { useTheme } from "@/utils/ThemeProvider";
-import React from "react";
+import { Stethoscope } from "lucide-react";
+import SummaryText from "@/components/summaryText";
+import { formatTime } from "@/utils/format";
+import type { FamilySummary, Language } from "@/utils/types";
 
-interface FamilyCardProps {
-  created_at?: string;
-  summary_en?: string;
-  summary_jp?: string;
-  family: string;
-
-}
-
-export default function FamilyCard({  created_at, summary_en, summary_jp, family }: FamilyCardProps) {
-  const { dark, toggleTheme } = useTheme()!;
-
+export default function FamilyCard({ summary, language }: { summary: FamilySummary; language: Language }) {
   return (
-    <div className={`${dark ? "bg-gray-800 text-white" : "bg-gray-50 text-black"} rounded-lg shadow p-4 flex flex-col gap-2 border border-gray-100`}>
-
-      <div className="flex justify-between text-xs text-gray-400 mt-auto">
-        {family && <span>Patient Name : {family} </span>}
-      </div>
-      <h4 className="font-semibold text-base mb-1">{summary_en}</h4>
-      <h4 className="font-semibold text-base mb-1">{summary_jp}</h4>
-      <div className="flex justify-end text-xs text-gray-400 mt-auto">
-        {created_at && <span>{created_at}</span>}
-      </div>
-    </div>
+    <article className="card space-y-3 p-5">
+      <header className="flex items-center justify-between gap-3 text-sm">
+        <span className="font-semibold">{summary.patient_name || "Your family member"}</span>
+        <span className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+          <Stethoscope size={14} /> {summary.author} · {formatTime(summary.created_at)}
+        </span>
+      </header>
+      <SummaryText en={summary.summary_en} jp={summary.summary_jp} language={language} />
+    </article>
   );
 }
