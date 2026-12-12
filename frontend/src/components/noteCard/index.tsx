@@ -1,7 +1,9 @@
 "use client";
+import { FileText, RefreshCw, Trash2, Users } from "lucide-react";
+import { initials } from "@/components/navbar";
+import StatusBadge from "@/components/statusBadge";
 import SummaryText from "@/components/summaryText";
 import { formatDate } from "@/utils/format";
-import { useTheme } from "@/utils/ThemeProvider";
 import type { CareNote, Language } from "@/utils/types";
 
 interface NoteCardProps {
@@ -12,44 +14,55 @@ interface NoteCardProps {
   busy?: boolean;
 }
 
-const STATUS_STYLES = {
-  pending: "bg-yellow-100 text-yellow-800",
-  done: "bg-green-100 text-green-800",
-  failed: "bg-red-100 text-red-800",
-};
-const STATUS_LABELS = { pending: "Summarizing…", done: "Summary ready", failed: "Summary failed" };
-
 export default function NoteCard({ note, language, onRegenerate, onDelete, busy }: NoteCardProps) {
-  const { dark } = useTheme()!;
+  const patient = note.patient_name || "Unnamed patient";
   return (
-    <article className={`${dark ? "bg-gray-800 text-white border-gray-700" : "bg-white text-black border-gray-100"} rounded-lg shadow p-4 flex flex-col gap-3 border`}>
-      <header className="flex justify-between items-start gap-2 text-xs text-gray-400">
-        <div className="flex flex-col">
-          <span className="text-sm font-medium text-gray-500">{note.patient_name || "Unnamed patient"}</span>
-          {note.family_name && <span>For family: {note.family_name}</span>}
+    <article className="card flex flex-col gap-4 p-5 transition hover:shadow-md">
+      <header className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sm font-semibold text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+            {initials(patient)}
+          </span>
+          <div className="min-w-0">
+            <h3 className="truncate font-semibold">{patient}</h3>
+            <p className="truncate text-xs text-slate-500 dark:text-slate-400">{formatDate(note.created_at)} · {note.author}</p>
+          </div>
         </div>
-        <span className={`px-2 py-0.5 rounded-full whitespace-nowrap ${STATUS_STYLES[note.summary_status]}`}>
-          {STATUS_LABELS[note.summary_status]}
-        </span>
+        <StatusBadge status={note.summary_status} />
       </header>
 
-      {note.summary_status === "done" && <SummaryText en={note.summary_en} jp={note.summary_jp} language={language} />}
+      {note.summary_status === "done" ? (
+        <SummaryText en={note.summary_en} jp={note.summary_jp} language={language} />
+      ) : note.summary_status === "pending" ? (
+        <div className="space-y-2 rounded-xl bg-slate-50 p-4 dark:bg-slate-800/50">
+          <div className="h-3 w-full animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+          <div className="h-3 w-3/4 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+        </div>
+      ) : (
+        <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300">
+          The summary couldn&apos;t be generated. Try regenerating it.
+        </p>
+      )}
 
-      <details className="text-sm">
-        <summary className="cursor-pointer text-gray-500">Original note</summary>
-        <p className={`mt-1 whitespace-pre-wrap ${dark ? "text-gray-300" : "text-gray-700"}`}>{note.text}</p>
+      <details className="group text-sm">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
+          <FileText size={14} /> <span className="group-open:hidden">Show original note</span>
+          <span className="hidden group-open:inline">Hide original note</span>
+        </summary>
+        <p className="mt-2 whitespace-pre-wrap rounded-xl border border-dashed border-slate-200 p-3 text-slate-700 dark:border-slate-700 dark:text-slate-300">{note.text}</p>
       </details>
 
-      <footer className="flex justify-between items-center text-xs text-gray-400 mt-auto pt-2">
-        <span>
-          {note.author} · {formatDate(note.created_at)}
+      <footer className="mt-auto flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+        <span className="flex min-w-0 items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+          <Users size={14} className="shrink-0" />
+          <span className="truncate">{note.family_name ? `Shared with ${note.family_name}` : "Not shared yet"}</span>
         </span>
-        <div className="flex gap-3">
-          <button onClick={onRegenerate} disabled={busy || note.summary_status === "pending"} className="text-blue-500 hover:underline disabled:opacity-40 disabled:no-underline">
-            Regenerate
+        <div className="flex shrink-0 gap-1">
+          <button onClick={onRegenerate} disabled={busy || note.summary_status === "pending"} className="btn-ghost" title="Regenerate summary">
+            <RefreshCw size={14} /> Regenerate
           </button>
-          <button onClick={onDelete} disabled={busy} className="text-red-500 hover:underline disabled:opacity-40">
-            Delete
+          <button onClick={onDelete} disabled={busy} className="btn-ghost hover:!bg-red-50 hover:!text-red-600 dark:hover:!bg-red-950/40" aria-label="Delete note" title="Delete note">
+            <Trash2 size={14} />
           </button>
         </div>
       </footer>

@@ -1,19 +1,18 @@
-"use client";
+import { Stethoscope } from "lucide-react";
 import SummaryText from "@/components/summaryText";
-import { formatDate } from "@/utils/format";
-import { useTheme } from "@/utils/ThemeProvider";
+import { formatTime } from "@/utils/format";
 import type { FamilySummary, Language } from "@/utils/types";
 
 export default function FamilyCard({ summary, language }: { summary: FamilySummary; language: Language }) {
-  const { dark } = useTheme()!;
   return (
-    <article className={`${dark ? "bg-gray-800 text-white border-gray-700" : "bg-white text-black border-gray-100"} rounded-lg shadow p-4 flex flex-col gap-3 border`}>
-      <span className="text-sm font-medium text-gray-500">{summary.patient_name || "Your family member"}</span>
+    <article className="card space-y-3 p-5">
+      <header className="flex items-center justify-between gap-3 text-sm">
+        <span className="font-semibold">{summary.patient_name || "Your family member"}</span>
+        <span className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+          <Stethoscope size={14} /> {summary.author} · {formatTime(summary.created_at)}
+        </span>
+      </header>
       <SummaryText en={summary.summary_en} jp={summary.summary_jp} language={language} />
-      <footer className="flex justify-between text-xs text-gray-400 mt-auto pt-2">
-        <span>From {summary.author}</span>
-        <span>{formatDate(summary.created_at)}</span>
-      </footer>
     </article>
   );
 }

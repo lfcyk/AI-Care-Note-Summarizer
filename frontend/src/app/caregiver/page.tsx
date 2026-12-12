@@ -1,24 +1,45 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import React, { useState } from "react";
+import { CircleCheck, ClipboardList, Clock, Plus, Search, Users, X } from "lucide-react";
+import React, { useMemo, useState } from "react";
 import LanguageToggle from "@/components/languageToggle";
+import { displayName, useMe } from "@/components/navbar";
 import NoteCard from "@/components/noteCard";
-import PageShell from "@/components/pageShell";
-import { EmptyState, ErrorBox, Spinner } from "@/components/states";
+import PageShell, { PageHeader } from "@/components/pageShell";
+import { CardSkeletons, EmptyState, ErrorBox } from "@/components/states";
 import api, { errorMessage } from "@/utils/api";
-import { useTheme } from "@/utils/ThemeProvider";
 import type { CareNote, FamilyMember } from "@/utils/types";
 import { useLanguage } from "@/utils/useLanguage";
 
 const EMPTY_FORM = { patient_name: "", family: "", text: "" };
 
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
+
+function StatCard({ icon: Icon, label, value, tone }: { icon: typeof ClipboardList; label: string; value: number | string; tone: string }) {
+  return (
+    <div className="card flex items-center gap-4 p-4">
+      <span className={`inline-flex h-11 w-11 items-center justify-center rounded-xl ${tone}`}>
+        <Icon size={20} />
+      </span>
+      <div>
+        <p className="text-2xl font-semibold tabular-nums leading-none">{value}</p>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{label}</p>
+      </div>
+    </div>
+  );
+}
+
 export default function CaregiverPage() {
-  const { dark } = useTheme()!;
   const [language, setLanguage] = useLanguage();
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [search, setSearch] = useState("");
   const queryClient = useQueryClient();
+  const { data: me } = useMe();
 
   const notes = useQuery<CareNote[]>({
     queryKey: ["notes"],
@@ -59,6 +80,25 @@ export default function CaregiverPage() {
     onSuccess: invalidate,
   });
 
+  const stats = useMemo(() => {
+    const list = notes.data ?? [];
+    const today = new Date().toDateString();
+    return {
+      today: list.filter((n) => new Date(n.created_at).toDateString() === today).length,
+      done: list.filter((n) => n.summary_status === "done").length,
+      pending: list.filter((n) => n.summary_status !== "done").length,
+      shared: list.filter((n) => n.family).length,
+    };
+  }, [notes.data]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return notes.data ?? [];
+    return (notes.data ?? []).filter((n) =>
+      [n.patient_name, n.text, n.family_name, n.summary_en, n.summary_jp].some((v) => v?.toLowerCase().includes(q)),
+    );
+  }, [notes.data, search]);
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -68,31 +108,49 @@ export default function CaregiverPage() {
   };
 
   const actionError = regenerate.error || deleteNote.error;
-  const inputClass = `border rounded px-3 py-2 focus:outline-none focus:ring focus:border-blue-300 ${dark ? "bg-gray-700 border-gray-600" : "bg-white"}`;
+  const newNoteButton = (
+    <button className="btn-primary" onClick={() => setShowModal(true)}>
+      <Plus size={18} /> New note
+    </button>
+  );
 
   return (
     <PageShell>
-      <div className="flex flex-wrap items-center justify-between gap-4 mt-4">
-        <h1 className="text-2xl font-semibold">Care notes</h1>
-        <div className="flex items-center gap-3">
-          <LanguageToggle value={language} onChange={setLanguage} />
-          <button className="bg-blue-600 text-white px-4 py-2 rounded shadow hover:bg-blue-700 transition" onClick={() => setShowModal(true)}>
-            New note
-          </button>
+      <PageHeader
+        eyebrow="Caregiver dashboard"
+        title={me ? `${greeting()}, ${displayName(me).split(" ")[0]}` : greeting()}
+        subtitle="Log today's observations. Summaries are written for families automatically."
+        actions={newNoteButton}
+      />
+
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Overview">
+        <StatCard icon={ClipboardList} label="Notes today" value={notes.data ? stats.today : "–"} tone="bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300" />
+        <StatCard icon={CircleCheck} label="Summaries ready" value={notes.data ? stats.done : "–"} tone="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300" />
+        <StatCard icon={Clock} label="Pending or failed" value={notes.data ? stats.pending : "–"} tone="bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300" />
+        <StatCard icon={Users} label="Shared with families" value={notes.data ? stats.shared : "–"} tone="bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300" />
+      </section>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative w-full sm:w-80">
+          <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search patients or notes" className="input pl-10" aria-label="Search notes" />
         </div>
+        <LanguageToggle value={language} onChange={setLanguage} />
       </div>
 
       {actionError && <ErrorBox message={errorMessage(actionError)} />}
 
       {notes.isPending ? (
-        <Spinner label="Loading notes…" />
+        <CardSkeletons />
       ) : notes.isError ? (
         <ErrorBox message={errorMessage(notes.error, "Could not load notes.")} onRetry={() => notes.refetch()} />
       ) : notes.data.length === 0 ? (
-        <EmptyState message="No notes yet. Create your first note to generate a summary for the family." />
+        <EmptyState title="No care notes yet" message="Write your first note and a summary will be prepared for the family in English and Japanese." action={newNoteButton} />
+      ) : filtered.length === 0 ? (
+        <EmptyState title="No matches" message={`Nothing matches “${search}”.`} />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
-          {notes.data.map((note) => (
+        <div className="grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((note) => (
             <NoteCard
               key={note.id}
               note={note}
@@ -100,7 +158,7 @@ export default function CaregiverPage() {
               busy={(regenerate.isPending && regenerate.variables === note.id) || (deleteNote.isPending && deleteNote.variables === note.id)}
               onRegenerate={() => regenerate.mutate(note.id)}
               onDelete={() => {
-                if (window.confirm("Delete this note?")) deleteNote.mutate(note.id);
+                if (window.confirm("Delete this note? This can't be undone.")) deleteNote.mutate(note.id);
               }}
             />
           ))}
@@ -108,58 +166,63 @@ export default function CaregiverPage() {
       )}
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={closeModal}>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="new-note-title"
-            className={`${dark ? "bg-gray-800 text-white" : "bg-white text-black"} rounded-lg shadow-lg p-8 w-full max-w-md relative`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button className="absolute top-2 right-3 text-gray-400 hover:text-gray-600 text-2xl" onClick={closeModal} aria-label="Close">
-              &times;
-            </button>
-            <h2 id="new-note-title" className="text-xl font-bold mb-4 text-center">New care note</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm" onClick={closeModal}>
+          <div role="dialog" aria-modal="true" aria-labelledby="new-note-title" className="card relative w-full max-w-lg p-0 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5 dark:border-slate-800">
+              <div>
+                <h2 id="new-note-title" className="text-lg font-semibold">New care note</h2>
+                <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">An English and Japanese summary is generated automatically.</p>
+              </div>
+              <button className="btn-ghost -mr-2 -mt-1 p-2" onClick={closeModal} aria-label="Close">
+                <X size={18} />
+              </button>
+            </div>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 createNote.mutate();
               }}
-              className="flex flex-col gap-4"
+              className="space-y-4 px-6 py-5"
             >
-              <label className="flex flex-col gap-1 text-sm">
-                Patient name
-                <input name="patient_name" value={form.patient_name} onChange={handleChange} className={inputClass} placeholder="e.g. Tanaka-san" />
-              </label>
-              <label className="flex flex-col gap-1 text-sm">
-                Share with family member
-                <select name="family" value={form.family} onChange={handleChange} className={inputClass}>
-                  <option value="">Don&apos;t share yet</option>
-                  {familyMembers.data?.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {[m.first_name, m.last_name].filter(Boolean).join(" ") || m.username}
-                    </option>
-                  ))}
-                </select>
-                {familyMembers.isError && <span className="text-red-500 text-xs">Could not load family members.</span>}
-              </label>
-              <label className="flex flex-col gap-1 text-sm">
-                Note
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block text-sm font-medium">
+                  Patient name
+                  <input name="patient_name" value={form.patient_name} onChange={handleChange} className="input mt-1.5" placeholder="e.g. Tanaka-san" />
+                </label>
+                <label className="block text-sm font-medium">
+                  Share with
+                  <select name="family" value={form.family} onChange={handleChange} className="input mt-1.5">
+                    <option value="">Don&apos;t share yet</option>
+                    {familyMembers.data?.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {displayName(m)}
+                      </option>
+                    ))}
+                  </select>
+                  {familyMembers.isError && <span className="mt-1 block text-xs font-normal text-red-500">Could not load family members.</span>}
+                </label>
+              </div>
+              <label className="block text-sm font-medium">
+                Observations
                 <textarea
                   name="text"
                   value={form.text}
                   onChange={handleChange}
-                  className={inputClass}
-                  rows={5}
+                  className="input mt-1.5 resize-y"
+                  rows={6}
                   required
-                  placeholder="How was the patient today? Meals, medication, mood, activities…"
+                  placeholder="Meals, medication, mood, sleep, activities, anything the family should know…"
                 />
               </label>
-              {createNote.isError && <p className="text-red-500 text-sm">{errorMessage(createNote.error, "Could not save the note.")}</p>}
-              <button type="submit" disabled={createNote.isPending} className="bg-blue-600 text-white py-2 rounded hover:bg-blue-700 transition disabled:opacity-50">
-                {createNote.isPending ? "Saving…" : "Save note"}
-              </button>
-              <p className="text-xs text-gray-400 text-center">An English and Japanese summary is generated automatically.</p>
+              {createNote.isError && <ErrorBox message={errorMessage(createNote.error, "Could not save the note.")} />}
+              <div className="flex justify-end gap-3 pt-2">
+                <button type="button" onClick={closeModal} className="rounded-xl px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+                  Cancel
+                </button>
+                <button type="submit" disabled={createNote.isPending} className="btn-primary">
+                  {createNote.isPending ? "Saving…" : "Save note"}
+                </button>
+              </div>
             </form>
           </div>
         </div>

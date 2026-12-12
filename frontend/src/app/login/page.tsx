@@ -1,16 +1,23 @@
 "use client";
 
+import { Eye, EyeOff, Languages, Lock, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
-import { useTheme } from "@/utils/ThemeProvider";
+import { LogoMark } from "@/components/brand";
+
+const FEATURES = [
+  { icon: Sparkles, title: "AI summaries", text: "Daily notes become short, caring updates." },
+  { icon: Languages, title: "English & 日本語", text: "Every summary in both languages." },
+  { icon: ShieldCheck, title: "Private by facility", text: "Families only see their own updates." },
+];
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const router = useRouter();
-  const { dark } = useTheme()!;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,31 +43,97 @@ export default function LoginPage() {
     }
   };
 
-  const inputClass = `w-full px-3 py-2 border rounded focus:outline-none focus:ring focus:border-blue-300 ${dark ? "bg-gray-700 border-gray-600" : "bg-white"}`;
-
   return (
-    <div className={`flex min-h-screen items-center justify-center p-4 ${dark ? "bg-gray-900 text-white" : "bg-gray-50 text-black"}`}>
-      <form onSubmit={handleSubmit} className={`${dark ? "bg-gray-800" : "bg-white"} p-8 rounded shadow-md w-full max-w-sm`}>
-        <div className="flex flex-col items-center mb-4">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M12 21s-6.716-5.373-9.293-8.293A5.978 5.978 0 0 1 2 8.5C2 5.462 4.462 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.538 3 22 5.462 22 8.5c0 1.61-.613 3.117-1.707 4.207C18.716 15.627 12 21 12 21z" fill="#EF4444"/>
-          </svg>
+    <div className="grid min-h-screen lg:grid-cols-2">
+      {/* Brand panel */}
+      <aside className="relative hidden overflow-hidden bg-gradient-to-br from-brand-700 via-brand-800 to-sky-900 p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-white/10 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-sky-400/20 blur-3xl" />
+        <svg className="pointer-events-none absolute inset-x-0 bottom-24 w-full opacity-10" viewBox="0 0 600 100" fill="none" aria-hidden>
+          <path d="M0 50h170l20-35 30 70 25-55 15 20h340" stroke="white" strokeWidth="3" strokeLinejoin="round" />
+        </svg>
+
+        <div className="relative flex items-center gap-3">
+          <LogoMark />
+          <span className="text-lg font-semibold">CareNote AI</span>
         </div>
-        <h1 className="text-2xl font-bold mb-1 text-center">AI Care Note Summarizer</h1>
-        <p className="text-sm text-gray-500 text-center mb-6">Sign in as a caregiver or family member</p>
-        {error && <div className="mb-4 text-red-500 text-sm" role="alert">{error}</div>}
-        <div className="mb-4">
-          <label htmlFor="username" className="block mb-1 font-medium">Username</label>
-          <input id="username" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} className={inputClass} required />
+
+        <div className="relative max-w-md">
+          <h2 className="text-4xl font-semibold leading-tight tracking-tight">Peace of mind, one daily update at a time.</h2>
+          <p className="mt-4 text-brand-100/90">Caregivers log how the day went. Families get a clear, compassionate summary.</p>
+          <ul className="mt-10 space-y-5">
+            {FEATURES.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="flex gap-4">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/20">
+                  <Icon size={18} />
+                </span>
+                <span>
+                  <span className="block font-medium">{title}</span>
+                  <span className="text-sm text-brand-100/80">{text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <div className="mb-6">
-          <label htmlFor="password" className="block mb-1 font-medium">Password</label>
-          <input type="password" id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} required />
+
+        <p className="relative text-xs text-brand-100/60">© {new Date().getFullYear()} CareNote AI</p>
+      </aside>
+
+      {/* Form */}
+      <main className="flex items-center justify-center p-6 sm:p-12">
+        <div className="w-full max-w-sm">
+          <div className="mb-8 flex flex-col items-center text-center lg:items-start lg:text-left">
+            <span className="lg:hidden"><LogoMark size="lg" /></span>
+            <h1 className="mt-4 text-2xl font-semibold tracking-tight lg:mt-0">Welcome back</h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Sign in to your caregiver or family account.</p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {error && (
+              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+                {error}
+              </div>
+            )}
+            <div>
+              <label htmlFor="username" className="mb-1.5 block text-sm font-medium">Username</label>
+              <div className="relative">
+                <UserRound size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input id="username" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} className="input pl-10" placeholder="e.g. nurse_aiko" required />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="password" className="mb-1.5 block text-sm font-medium">Password</label>
+              <div className="relative">
+                <Lock size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  id="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="input pl-10 pr-10"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+            <button type="submit" disabled={submitting} className="btn-primary w-full py-3">
+              {submitting ? "Signing in…" : "Sign in"}
+            </button>
+          </form>
+
+          <p className="mt-8 flex items-center justify-center gap-1.5 text-xs text-slate-400 lg:justify-start">
+            <ShieldCheck size={14} /> Families only see updates shared with them.
+          </p>
         </div>
-        <button type="submit" disabled={submitting} className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 transition disabled:opacity-50">
-          {submitting ? "Signing in…" : "Sign in"}
-        </button>
-      </form>
+      </main>
     </div>
   );
 }
