@@ -1,0 +1,71 @@
+# Production stack for the EC2 host: API, Celery worker, Redis, and Caddy (automatic HTTPS).
+# The database is Amazon RDS (DATABASE_URL in .env). For a local trial run without RDS:
+#   docker compose --profile local-db up -d
+name: carenote
+
+x-backend: &backend
+  build: ../backend
+  image: carenote-backend
+  env_file: .env
+  restart: unless-stopped
+  depends_on:
+    redis:
+      condition: service_healthy
+
+services:
+  web:
+    <<: *backend
+    environment:
+      RUN_MIGRATIONS: "1"
+    expose:
+      - "8000"
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "project", "worker", "--loglevel=info", "--concurrency=2"]
+    healthcheck:
+      disable: true
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_DOMAIN: ${API_DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+
+  db:
+    image: postgres:16-alpine
+    profiles: ["local-db"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: carenotes
+      POSTGRES_USER: carenotes
+      POSTGRES_PASSWORD: carenotes
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+
+volumes:
+  redis-data:
+  caddy-data:
+  caddy-config:
+  pg-data:

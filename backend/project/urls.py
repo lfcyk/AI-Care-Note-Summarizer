@@ -16,9 +16,23 @@ Including another URLconf
 """
 
 from django.contrib import admin
+from django.db import connection
+from django.http import JsonResponse
 from django.urls import include, path
 
+
+def healthz(request):
+    """Load balancer / container health check: the app is up and the database answers."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except Exception:
+        return JsonResponse({"status": "error", "database": "unreachable"}, status=503)
+    return JsonResponse({"status": "ok"})
+
+
 urlpatterns = [
+    path("healthz/", healthz),
     path("admin/", admin.site.urls),
 
     # Djoser endpoints

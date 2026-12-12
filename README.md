@@ -61,6 +61,9 @@ The browser never talks to Django directly. Next.js route handlers log in (`/api
 | `GET /api/family-members/` | caregiver, admin | Family accounts in your tenant |
 | `GET /api/family/carenotes/` | family | Summaries of notes addressed to you |
 
+## Deployment
+The API runs on AWS EC2 (Docker Compose: gunicorn, Celery, Redis, Caddy for HTTPS) with Amazon RDS for PostgreSQL, and the frontend runs on Vercel. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for step-by-step setup.
+
 ## Demo
 (link to deployed app)
 
