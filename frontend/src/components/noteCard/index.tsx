@@ -25,7 +25,7 @@ export default function NoteCard({ note, language, onRegenerate, onDelete, busy 
           </span>
           <div className="min-w-0">
             <h3 className="truncate font-semibold">{patient}</h3>
-            <p className="truncate text-xs text-slate-500 dark:text-slate-400">{formatDate(note.created_at)} · {note.author}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{formatDate(note.created_at)}<span className="block">by {note.author}</span></p>
           </div>
         </div>
         <StatusBadge status={note.summary_status} />

@@ -1,24 +1,74 @@
-# AI Care Note Summarizer
+<div align="center">
 
-## Overview
-A SaaS web application for caregivers and families. Caregivers log daily notes about elderly patients, and AI generates concise summaries for families.
+# CareNote AI
+
+**AI Care Note Summarizer**: caregivers log daily notes about elderly residents, and families receive short, compassionate summaries in English and Japanese.
+
+[![CI](https://github.com/lfcyk/AI-Care-Note-Summarizer/actions/workflows/ci.yml/badge.svg)](https://github.com/lfcyk/AI-Care-Note-Summarizer/actions/workflows/ci.yml)
+
+</div>
+
+![Caregiver dashboard](docs/screenshots/caregiver.jpg)
 
 ## Features
-- Caregiver note logging
-- AI-powered summaries (English + Japanese)
-- Family dashboard
-- Multi-tenant support
-- Deployed on AWS + Vercel
+- **Caregiver dashboard**: write notes, share them with a family member, see summary status at a glance, search, regenerate or delete.
+- **AI summaries in English and 日本語**: generated in the background by a Celery worker using OpenAI structured outputs.
+- **Family portal**: a day-by-day timeline of updates, with an EN / JP / both toggle. Families never see the raw notes.
+- **Multi-tenant**: every care facility's data is isolated, and roles (caregiver, family, admin) are enforced by the API.
+- **Secure sessions**: JWTs live in httpOnly cookies behind a Next.js proxy, and refresh automatically.
+- **Light and dark mode**, responsive on phones.
+
+| Family portal (dark mode) | On a phone |
+|---|---|
+| ![Family portal](docs/screenshots/family-dark.jpg) | <img src="docs/screenshots/family-mobile.jpg" alt="Family portal on a phone" width="280"> |
+
+## Demo
+Live demo: _coming soon_
+
+Run `python manage.py seed_demo` to create these accounts (password `carenote-demo`):
+
+| Username | Role | Facility |
+|---|---|---|
+| `demo_caregiver` | Caregiver | Sakura Care Home |
+| `demo_family` | Family of Tanaka Haruko | Sakura Care Home |
+| `demo_family2` | Family of Suzuki Ichiro | Sakura Care Home |
+| `momiji_caregiver` | Caregiver | Momiji Care Home (shows tenant isolation) |
 
 ## Tech Stack
-- Frontend: Next.js, Tailwind, React Query
-- Backend: Django REST Framework
-- Database: PostgreSQL (RDS)
-- AI: OpenAI GPT API
-- Cloud: AWS EC2, RDS, S3
+- **Frontend**: Next.js 15 (App Router), React 19, Tailwind CSS 4, TanStack Query, Lucide icons
+- **Backend**: Django 5 + Django REST Framework, Djoser + SimpleJWT, Celery
+- **Data**: PostgreSQL (Amazon RDS), Redis
+- **AI**: OpenAI Responses API (`gpt-4o-mini` by default)
+- **Infrastructure**: Docker Compose on AWS EC2 with Caddy (automatic HTTPS), Vercel for the frontend, GitHub Actions CI
 
 ## Architecture
-(diagram.png)
+
+```mermaid
+flowchart LR
+    subgraph Client
+        B[Browser]
+    end
+    subgraph Vercel
+        N["Next.js app<br/>pages + /api/auth + /api/proxy"]
+    end
+    subgraph EC2["AWS EC2 (Docker Compose)"]
+        C["Caddy<br/>HTTPS"] --> W["Django REST API<br/>gunicorn"]
+        W -- "queue summary task" --> R[(Redis)]
+        R --> K["Celery worker"]
+    end
+    DB[("Amazon RDS<br/>PostgreSQL")]
+    AI["OpenAI API"]
+
+    B -- "pages, httpOnly JWT cookies" --> N
+    N -- "server-side, Bearer JWT" --> C
+    W <--> DB
+    K <--> DB
+    K -- "note text" --> AI
+```
+
+1. A caregiver saves a note. The API stores it with `summary_status = pending` and queues a Celery task.
+2. The worker asks OpenAI for an English and a Japanese summary (structured output), then marks the note `done` or `failed`.
+3. The caregiver dashboard polls while a summary is pending. The family portal shows only summarized notes addressed to that family member.
 
 ## Getting Started
 
@@ -29,7 +79,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env          # then set OPENAI_API_KEY (and DATABASE_URL for Postgres)
 python manage.py migrate
-python manage.py createsuperuser   # create a Tenant in /admin, then sign up users via /auth/users/
+python manage.py seed_demo         # demo facilities, accounts and notes (no OpenAI calls)
 python manage.py runserver
 ```
 
@@ -63,7 +113,3 @@ The browser never talks to Django directly. Next.js route handlers log in (`/api
 
 ## Deployment
 The API runs on AWS EC2 (Docker Compose: gunicorn, Celery, Redis, Caddy for HTTPS) with Amazon RDS for PostgreSQL, and the frontend runs on Vercel. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for step-by-step setup.
-
-## Demo
-(link to deployed app)
-

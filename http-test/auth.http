@@ -1,52 +1,49 @@
-### CREATE FAMILY/CAREGIVER USER
-POST http://127.0.0.1:8000/auth/users/
+# REST Client (VS Code) / JetBrains HTTP requests.
+# Run `python manage.py seed_demo` first. Paste the "access" token from a login response into @token.
+@base = http://127.0.0.1:8000
+@token = paste-access-token-here
+@refresh = paste-refresh-token-here
+
+### Sign up a caregiver (tenant 1 = Sakura Care Home after seed_demo)
+POST {{base}}/auth/users/
 Content-Type: application/json
 
 {
-    "username": "testuserCareGiver8",
-    "email": "testuser@test.com",
-    "first_name": "car1",
-    "last_name": "giv1",
-    "password": "perawat1234",
-    "tenant": "1",
+    "username": "new_caregiver",
+    "email": "new_caregiver@example.com",
+    "first_name": "New",
+    "last_name": "Caregiver",
+    "password": "choose-a-strong-password",
+    "tenant": 1,
     "role": "caregiver"
 }
-### GET USERS LIST
-GET http://127.0.0.1:8000/auth/users/
-Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzYwMzQ0NTE1LCJpYXQiOjE3NjAzNDI3MTUsImp0aSI6ImYxZWE0YjRjNDljODRkMDdhNDg1MzAwOTZlZmE2YmM2IiwidXNlcl9pZCI6IjEifQ.lYFZwoeoSxofLHqd6x2Cz4Pe38eIZHKxM1Q_AwXFmX4
-### GET CURRENT USER INFO
-GET http://127.0.0.1:8000/auth/users/me/
-Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzYxMDEyMzIzLCJpYXQiOjE3NjEwMTA1MjMsImp0aSI6IjcxZmZiZThjMTQ5ZjQ0MzA5Y2E3ZTJjNTVjN2Q5YjZhIiwidXNlcl9pZCI6IjExIn0.NtnmnTBlYrRYo4H36t9l6seNgfTnmPFOQz3Z_AONrK0
-### LOGIN ADMIN
-POST http://127.0.0.1:8000/auth/jwt/create/
+
+### Log in as the demo caregiver
+POST {{base}}/auth/jwt/create/
 Content-Type: application/json
 
 {
-    "username": "lfcyk",
-    "password": "lemon123"   
+    "username": "demo_caregiver",
+    "password": "carenote-demo"
 }
-### LOGIN FAMILY
-POST http://127.0.0.1:8000/auth/jwt/create/
+
+### Log in as the demo family member
+POST {{base}}/auth/jwt/create/
 Content-Type: application/json
 
 {
-    "username": "testuserfam2",
-    "password": "pasien1234"   
+    "username": "demo_family",
+    "password": "carenote-demo"
 }
-### LOGIN CAREGIVER
-POST http://127.0.0.1:8000/auth/jwt/create/
+
+### Current user (includes role and tenant)
+GET {{base}}/auth/users/me/
+Authorization: Bearer {{token}}
+
+### Refresh the access token
+POST {{base}}/auth/jwt/refresh/
 Content-Type: application/json
 
 {
-    "username": "testuserCareGiver8",
-    "password": "perawat1234"   
+    "refresh": "{{refresh}}"
 }
-### Refresh TOKEN
-POST http://127.0.0.1:8000/auth/jwt/refresh/
-Content-Type: application/json
-{
-    "refresh": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc2MDM0NzkxNSwiaWF0IjoxNzYwMzQyNzE1LCJqdGkiOiJlY2I3Y2JiY2EwZTQ0NDk0YmI4Y2EwNmQzZTg3ZjI1ZiIsInVzZXJfaWQiOiIxIn0.oU7ZKXo3F1bX1j1Z5v1nX1KX1Z1Z1Z1Z1Z1Z1Z1Z1Z1Z"
-}
-###
